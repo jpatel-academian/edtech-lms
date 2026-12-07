@@ -139,5 +139,6 @@ cd server && npm run test:smoke
 ## Design decisions
 - **Layered backend** (`routes → controllers → services → models`) keeps business rules testable.
 - **Progress is computed**, not stored, so adding/removing lessons never leaves stale data.
+- **Redux (small demo):** a `recentCourses` slice powers the "Recently viewed" strip, with a custom logger middleware (dev console). Auth stays on Context API; server data stays on `useFetch`.
 - **One quiz per course**, unlimited retakes; the best attempt appears on the dashboard.
 - **Security:** hashed passwords, JWT, helmet, CORS allow-list, role never accepted from client input, answers hidden from students.

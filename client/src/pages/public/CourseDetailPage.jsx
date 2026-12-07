@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { courseViewed } from '../../store/recentCoursesSlice.js';
 import toast from 'react-hot-toast';
 import { courseApi, enrollmentApi } from '../../api/services.js';
 import useFetch from '../../hooks/useFetch.js';
@@ -15,7 +17,12 @@ export default function CourseDetailPage() {
   const navigate = useNavigate();
   const [enrolling, setEnrolling] = useState(false);
 
+  const dispatch = useDispatch();
+
   const course = useFetch(() => courseApi.get(courseId), [courseId]);
+  useEffect(() => {
+    if (course.data) dispatch(courseViewed({ _id: course.data._id, title: course.data.title }));
+  }, [course.data, dispatch]);
   const status = useFetch(
     () => (user && !isAdmin ? enrollmentApi.status(courseId) : Promise.resolve({ enrolled: false })),
     [courseId, user?.id]

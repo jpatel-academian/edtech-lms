@@ -17,12 +17,13 @@ src/
 ├── constants/    ROLES, COURSE_LEVELS, TOKEN_KEY, EMAIL_REGEX, homeForRole()
 ├── components/
 │   ├── common/   Navbar, Loader, ErrorMessage, FormField, ProgressBar, StatCard, Badge
-│   ├── course/   CourseCard
+│   ├── course/   CourseCard, RecentCourses
 │   ├── dashboard/ EnrolledCourseCard, QuizScoresTable
 │   ├── lesson/   LessonSidebar, LessonContent
 │   ├── quiz/     QuestionEditor, QuizResult
 │   └── admin/    CourseTable, LessonForm, LessonList
 ├── context/      AuthContext (user, login, register, logout, isAdmin)
+├── store/        Redux Toolkit demo: recentCourses slice + logger middleware
 ├── hooks/        useFetch (data/loading/error), useForm (values/errors/handleChange)
 ├── pages/        public/, auth/, student/, admin/  (thin: fetch + compose components)
 ├── routes/       AppRoutes + ProtectedRoute (login + role guard)

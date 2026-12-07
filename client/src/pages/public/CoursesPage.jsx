@@ -3,6 +3,7 @@ import { courseApi } from '../../api/services.js';
 import { COURSE_LEVELS } from '../../constants/index.js';
 import useFetch from '../../hooks/useFetch.js';
 import CourseCard from '../../components/course/CourseCard.jsx';
+import RecentCourses from '../../components/course/RecentCourses.jsx';
 import Loader from '../../components/common/Loader.jsx';
 import ErrorMessage from '../../components/common/ErrorMessage.jsx';
 
@@ -38,6 +39,7 @@ export default function CoursesPage() {
         </select>
       </div>
 
+      <RecentCourses />
       <ErrorMessage message={error} onRetry={reload} />
       {loading && <Loader />}
       {!loading && data && (
