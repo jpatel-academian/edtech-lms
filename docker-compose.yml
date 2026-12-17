@@ -1,19 +1,22 @@
-# MongoDB for local development only.
-# Start: `npm run db:up`   Stop: `npm run db:down`   Wipe data: `npm run db:reset`
+# Local PostgreSQL for development only. The API and the React app run on your machine.
 services:
-  mongo:
-    image: mongo:7
-    container_name: edtech-lms-mongo
+  postgres:
+    image: postgres:16-alpine
+    container_name: educonnect-postgres
     restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: educonnect
     ports:
-      - "27017:27017"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - mongo_data:/data/db
+      - educonnect_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d educonnect"]
       interval: 5s
-      timeout: 5s
+      timeout: 3s
       retries: 10
 
 volumes:
-  mongo_data:
+  educonnect_pgdata:

@@ -38,6 +38,23 @@ export const validateLesson = ({ title, content }) =>
     content: content.trim() ? null : 'Lesson content is required',
   });
 
+export const validatePost = ({ title, body }) =>
+  compact({
+    title: title.trim() ? null : 'Title is required',
+    body: body.trim() ? null : 'Post body is required',
+  });
+
+export const validateComment = ({ body }) => compact({ body: body.trim() ? null : 'Comment cannot be empty' });
+
+/** Same rule as the server: 3-20 lowercase letters, digits or underscore (input is trimmed and lower-cased first). */
+const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+
+export const validateProfile = ({ name, username }) =>
+  compact({
+    name: name.trim().length < 2 ? 'Name must be at least 2 characters' : null,
+    username: USERNAME_RE.test(username.trim().toLowerCase()) ? null : 'Username must be 3-20 characters: letters, digits or underscore',
+  });
+
 /**
  * Validate a quiz form.
  * @returns {string|null} first error message, or null when valid.

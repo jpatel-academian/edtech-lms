@@ -13,7 +13,7 @@ export default function EnrolledCourseCard({ enrollment: e }) {
       </div>
       <ProgressBar value={e.progress} />
       <p className="text-xs text-slate-500">{e.completedCount}/{e.totalLessons} lessons done</p>
-      <Link to={`/learn/${e.course._id}`} className="btn-outline">Open course</Link>
+      <Link to={`/learn/${e.course.id}`} className="btn-outline">Open course</Link>
     </div>
   );
 }

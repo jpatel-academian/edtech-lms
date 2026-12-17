@@ -1,6 +1,6 @@
 /**
  * Operational error carrying an HTTP status code.
- * Thrown from services/controllers and formatted by the central error handler.
+ * Thrown from services/guards and formatted into a GraphQL error (see graphql/errors.js).
  */
 export default class ApiError extends Error {
   /**

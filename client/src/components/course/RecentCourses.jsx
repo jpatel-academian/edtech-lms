@@ -16,7 +16,7 @@ export default function RecentCourses() {
       </div>
       <div className="flex flex-wrap gap-2">
         {items.map((c) => (
-          <Link key={c._id} to={`/courses/${c._id}`} className="rounded-full bg-brand-50 px-3 py-1 text-sm text-brand-700 hover:underline">
+          <Link key={c.id} to={`/courses/${c.id}`} className="rounded-full bg-brand-50 px-3 py-1 text-sm text-brand-700 hover:underline">
             {c.title}
           </Link>
         ))}

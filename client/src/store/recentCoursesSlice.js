@@ -8,7 +8,7 @@ const recentCoursesSlice = createSlice({
   initialState: { items: [] },
   reducers: {
     courseViewed(state, { payload }) {
-      state.items = [payload, ...state.items.filter((c) => c._id !== payload._id)].slice(0, MAX_ITEMS);
+      state.items = [payload, ...state.items.filter((c) => c.id !== payload.id)].slice(0, MAX_ITEMS);
     },
     clearRecent(state) {
       state.items = [];

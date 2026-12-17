@@ -12,7 +12,7 @@ export default function QuizResult({ result, questions, onRetry }) {
         {questions.map((q, i) => {
           const r = result.results[i];
           return (
-            <div key={q._id} className="card">
+            <div key={q.id} className="card">
               <p className="font-medium">{i + 1}. {q.text}</p>
               <p className={`mt-1 text-sm ${r.correct ? 'text-green-700' : 'text-red-700'}`}>
                 Your answer: {q.options[r.selected]} {r.correct ? '✓' : '✗'}

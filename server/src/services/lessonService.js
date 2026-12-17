@@ -1,26 +1,21 @@
-import Lesson from '../models/Lesson.js';
-import Enrollment from '../models/Enrollment.js';
+import * as lessonRepository from '../repositories/lessonRepository.js';
 import ApiError from '../utils/ApiError.js';
-import pick from '../utils/pick.js';
+import { assertCourseExists } from './courseService.js';
 
-const UPDATABLE_FIELDS = ['title', 'content', 'videoUrl', 'order'];
-
-export const listLessons = (courseId) => Lesson.find({ course: courseId }).sort('order createdAt');
+export const listLessons = (courseId) => lessonRepository.listByCourse(courseId);
 
 export const createLesson = async (courseId, data) => {
-  const order = data.order ?? (await Lesson.countDocuments({ course: courseId })) + 1;
-  return Lesson.create({ course: courseId, title: data.title, content: data.content, videoUrl: data.videoUrl, order });
+  await assertCourseExists(courseId);
+  return lessonRepository.insert(courseId, data);
 };
 
 export const updateLesson = async (courseId, lessonId, data) => {
-  const lesson = await Lesson.findOneAndUpdate({ _id: lessonId, course: courseId }, pick(data, UPDATABLE_FIELDS), { returnDocument: 'after', runValidators: true });
+  const lesson = await lessonRepository.update(courseId, lessonId, data);
   if (!lesson) throw ApiError.notFound('Lesson not found');
   return lesson;
 };
 
-/** Delete a lesson and drop it from every student's completed list. */
+/** Delete a lesson; students' progress for it is removed by the cascade and enrollment status is re-synced by a trigger. */
 export const deleteLesson = async (courseId, lessonId) => {
-  const lesson = await Lesson.findOneAndDelete({ _id: lessonId, course: courseId });
-  if (!lesson) throw ApiError.notFound('Lesson not found');
-  await Enrollment.updateMany({ course: courseId }, { $pull: { completedLessons: lessonId } });
+  if (!(await lessonRepository.remove(courseId, lessonId))) throw ApiError.notFound('Lesson not found');
 };

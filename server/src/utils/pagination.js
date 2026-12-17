@@ -15,11 +15,24 @@ export const getPagination = ({ page, limit } = {}) => {
  * Build the pagination block returned to clients.
  * @param {number} page
  * @param {number} limit
- * @param {number} total Total matching documents.
+ * @param {number} total Total matching rows.
  */
 export const buildPageMeta = (page, limit, total) => ({
   page,
   limit,
   total,
   pages: Math.ceil(total / limit) || 1,
+});
+
+/**
+ * Shape rows from a `count(*) OVER () AS total` query as `{ [key]: items, pagination }`.
+ * @param {string} key Name of the list field (e.g. `posts`).
+ * @param {object[]} rows
+ * @param {number} page
+ * @param {number} limit
+ * @param {(row: object) => object} [map] Optional row mapper (applied after `total` is removed).
+ */
+export const toPage = (key, rows, page, limit, map = (r) => r) => ({
+  [key]: rows.map(({ total, ...row }) => map(row)),
+  pagination: buildPageMeta(page, limit, rows[0]?.total ?? 0),
 });

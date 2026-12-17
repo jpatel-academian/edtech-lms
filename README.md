@@ -1,8 +1,8 @@
-# 🎓 EdTech Learning Management System (LMS)
+# 🎓 EduConnect – Learning & Discussion Platform
 
-A mini LMS where **students** browse courses, enroll, study lessons, take MCQ quizzes and track progress, and **admins/instructors** manage courses, lessons and quizzes.
+EduConnect is an EdTech platform where **learners** browse and enroll in courses, study lessons, take MCQ quizzes, track progress, join discussions, like posts and follow other learners. **Admins** manage courses, lessons and quizzes.
 
-**Stack:** JavaScript (ES6+) · React 18 (Vite) · Tailwind CSS · Node.js · Express · MongoDB (Mongoose) · JWT
+**Stack:** JavaScript (ES6+) · React (Vite) · React Router · Apollo Client · Tailwind CSS · Node.js · Express · **GraphQL (Apollo Server)** · **PostgreSQL** (SQL + PL/pgSQL) · JWT · Redux Toolkit
 
 ---
 
@@ -11,24 +11,30 @@ A mini LMS where **students** browse courses, enroll, study lessons, take MCQ qu
 | Module | What it does |
 |---|---|
 | Authentication | Register, login, JWT, role-based access (`admin` / `student`) |
-| Course management | Admin add / edit / delete; everyone can search and view |
-| Enrollment | Students browse and enroll (no duplicates) |
-| Learning | Lessons are visible only to enrolled students; mark complete; progress % |
-| Quiz | Admin builds MCQ quizzes; students submit; server calculates the score |
-| Dashboard | Enrolled courses, completed courses, quiz scores, average progress |
+| Courses | Admin add / edit / delete; everyone can search and view |
+| Enrollment | Learners enroll (no duplicates) |
+| Learning | Lessons visible only to enrolled learners; mark complete; progress % |
+| Quiz | Admin builds MCQ quizzes; the database scores submissions |
+| Dashboard | Enrolled / completed courses, quiz scores, average progress |
+| Discussions | Posts and comments; a post can be tagged to a course (needs enrollment or admin) |
+| Likes | Like / unlike posts (counts kept by triggers) |
+| Follow | Follow learners; personal feed of people you follow; profiles; "people you may know" |
+| Hashtags | `#tags` in posts are parsed by a trigger; filter by tag; trending tags |
+| Mentions | `@username` in posts and comments; a Mentions tab shows where you were mentioned |
+| Threads | Replies to comments up to 4 levels, built with a recursive query |
 
 ### Mandatory validations and where they live
 
 | # | Requirement | Implementation |
 |---|---|---|
-| 1 | No duplicate registration | unique `email` index + 409 check — `server/src/services/authService.js` |
+| 1 | No duplicate registration | `UNIQUE(email)` (lower-cased by a trigger) + 409 — `authService.js`, `004_triggers.sql` |
 | 2 | Validate login | bcrypt compare, generic 401 — `authService.js` |
-| 3 | Admin-only features | `authenticate` + `authorize('admin')` via `adminOnly` in `server/src/routes/guards.js`; client `ProtectedRoute` |
-| 4 | No duplicate enrollment | unique `{student, course}` index + 409 — `enrollmentService.js` |
-| 5 | Mandatory fields | `express-validator` rules in `server/src/validators`; client-side checks in `client/src/utils/validators.js` |
-| 6 | Lesson access control | `requireEnrollment` middleware — `server/src/middlewares/requireEnrollment.js` |
-| 7 | Correct quiz scoring | `scoreQuiz()` in `quizService.js` (server only; `correctIndex` is never sent to students) |
-| 8 | Meaningful API errors | `ApiError` + central `errorHandler`; axios interceptor + toasts on client |
+| 3 | Admin-only features | `requireAdmin` / `requireStudent` in `server/src/graphql/guards.js`; client `ProtectedRoute` |
+| 4 | No duplicate enrollment | `UNIQUE(student_id, course_id)` + `enroll_student()` (EC409) |
+| 5 | Mandatory fields | `NOT NULL` / `CHECK` constraints, validators in `server/src/graphql/validation`, client checks in `client/src/utils/validators.js` |
+| 6 | Lesson access control | `requireEnrollment` guard; `complete_lesson()` re-checks in SQL |
+| 7 | Correct quiz scoring | `submit_quiz()` PL/pgSQL function (`correct_index` is never sent to students) |
+| 8 | Meaningful API errors | PL/pgSQL `RAISE ... ERRCODE` (EC400/403/404/409) → `normalizeError` → GraphQL `formatError` → toasts on the client |
 
 ---
 
@@ -36,10 +42,10 @@ A mini LMS where **students** browse courses, enroll, study lessons, take MCQ qu
 
 ```
 EdTechLMS/
-├── client/        React + Vite + Tailwind app      (see client/README.md)
-├── server/        Express REST API + MongoDB        (see server/README.md)
-├── docker-compose.yml   MongoDB container (npm run db:up)
-├── package.json         root helper scripts
+├── client/        React + Vite + Tailwind + Apollo Client   (see client/README.md)
+├── server/        Express + GraphQL API + PostgreSQL        (see server/README.md)
+├── docker-compose.yml   PostgreSQL container (npm run db:up)
+├── package.json   root helper scripts
 └── README.md
 ```
 
@@ -48,28 +54,28 @@ EdTechLMS/
 ## Getting started
 
 ### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and **running** (it runs MongoDB, so nothing needs to be installed locally)
 - Node.js 18+ (tested on 22)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and **running**. It runs PostgreSQL, so nothing is installed locally.
 
-Only **MongoDB runs in Docker**. The API and the React app run locally, so code changes reload automatically.
+Only **PostgreSQL runs in Docker**. The API and the React app run on your machine, so code changes reload automatically.
 
 ### Step by step (fresh start)
 ```bash
 # 1. Go to the project root
 cd EdTechLMS
 
-# 2. Start MongoDB in Docker
-npm run db:up
-
-# 3. Install dependencies for server + client (first time only)
+# 2. Install dependencies for server + client (first time only)
 npm run install:all
 
-# 4. Create the env files (first time only)
+# 3. Create the env files (first time only)
 cp server/.env.example server/.env
 cp client/.env.example client/.env
 
-# 5. Load demo data (admin, student, sample courses)
-npm run seed
+# 4. Start PostgreSQL in Docker (waits until it is ready; data is kept between runs)
+npm run db:up
+
+# 5. Create the database, tables, functions and demo data
+npm run seed          # creates the database if missing, runs migrations, loads demo data
 
 # 6. Start the API  ->  http://localhost:5000   (keep this terminal open)
 npm run server
@@ -80,65 +86,76 @@ Then, in a **second terminal**:
 npm run client
 ```
 
-Code changes are picked up automatically: the API restarts on save (nodemon) and the browser updates instantly (Vite).
+Code changes reload automatically (nodemon for the API, Vite for the UI).
 
-Daily use:
-```bash
-npm run db:up           # start MongoDB (data is kept between runs)
-npm run server          # terminal 1
-npm run client          # terminal 2
-npm run db:down         # stop MongoDB (data is kept)
-npm run db:reset        # stop and DELETE all data (then run db:up + seed again)
-```
+### View the data
+Open **pgAdmin** and register a server: host `localhost`, port `5432`, user `postgres`, password `postgres`. Then browse `educonnect` → Schemas → public → Tables.
 
 ### Demo accounts (after `npm run seed`)
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@lms.com` | `Admin@123` |
-| Student | `student@lms.com` | `Student@123` |
+| Role | Email | Password | Username |
+|---|---|---|---|
+| Admin | `admin@lms.com` | `Admin@123` | `@admin` |
+| Student | `student@lms.com` | `Student@123` | `@student` |
+| Student | `priya@lms.com` | `Student@123` | `@priya` |
+| Student | `rahul@lms.com` | `Student@123` | `@rahul` |
 
 > Public registration always creates **students**. Admins are created only by the seed script.
 
 ### Root scripts
 | Command | Purpose |
 |---|---|
-| `npm run db:up` / `db:down` / `db:reset` | Start / stop / wipe the MongoDB container |
 | `npm run install:all` | Install server and client dependencies |
-| `npm run seed` | Reset the database with demo data |
+| `npm run db:up` / `db:down` | Start / stop the PostgreSQL container (data is kept) |
+| `npm run db:wipe` | Stop the container and **delete its data volume** |
+| `npm run db:create` | Create the database if it does not exist |
+| `npm run db:migrate` | Apply new SQL migrations (schema, views, functions, triggers) |
+| `npm run db:reset -- --force` | Drop everything and re-apply migrations (**deletes all data**; `--force` is required) |
+| `npm run seed` | Reset data and load demo content |
 | `npm run server` | API with auto-restart (nodemon) |
 | `npm run client` | UI with hot reload (Vite) |
 
 ### Troubleshooting
 | Problem | Fix |
 |---|---|
-| `ECONNREFUSED 127.0.0.1:27017` | MongoDB is not running. Open Docker Desktop, then `npm run db:up`. |
+| `ECONNREFUSED 127.0.0.1:5432` | The database container is not running. Start Docker Desktop, then `npm run db:up`. |
 | `Cannot connect to the Docker daemon` | Docker Desktop is not started. |
+| Port 5432 already in use | Another Postgres uses it; stop that one, or change the left side of `127.0.0.1:5432:5432` in `docker-compose.yml` and the port in `DATABASE_URL`. |
+| `password authentication failed` | Fix the user/password in `DATABASE_URL` (`server/.env`). |
 | `EADDRINUSE` on port 5000 / 5173 | Another process uses the port. Stop it, or change `PORT` in `server/.env` (and `VITE_API_URL` in `client/.env`). |
 | UI shows "Cannot reach the server" | The API is not running (`npm run server`) or `VITE_API_URL` is wrong. |
 | Changed `.env` but nothing happened | Restart the API / UI; env files are read at startup. |
-| Want a clean database | `npm run db:reset`, `npm run db:up`, `npm run seed`. |
+| Want a clean database | `npm run seed` (reloads demo data), or `npm run db:wipe` + `npm run db:up` + `npm run seed` for a brand-new database. |
 
 ---
 
 ## Testing
 
-An end-to-end API smoke test runs against a temporary in-memory MongoDB, so it needs neither Docker nor your database. It checks every mandatory validation (the first run downloads a MongoDB binary, which takes a minute):
+Tests use Node's built-in runner (`node --test`) and run against a separate `<database>_test` database (created automatically, e.g. `educonnect_test`), so your dev data is never touched. PostgreSQL must be running (`npm run db:up`):
 
 ```bash
-cd server && npm run test:smoke
+cd server
+npm test            # everything (54 tests)
+npm run test:db     # database only: constraints, triggers, PL/pgSQL functions
+npm run test:repo   # repositories against the seeded database
+npm run test:api    # end-to-end GraphQL checks (every mandatory validation, social features)
 ```
+
+Database tests run inside a transaction that is rolled back, so each test starts clean.
 
 ---
 
 ## Suggested demo flow
 1. Login as **admin** → create a course → add lessons → build a quiz.
-2. Register a new **student** → search the course → enroll (try enrolling twice to see the 409 message).
+2. Register a new **student** → search the course → enroll (try twice to see the 409 message).
 3. Open lessons → mark complete → watch progress rise → take the quiz → view the dashboard.
-4. Try opening `/learn/<courseId>` as a non-enrolled student → access denied message.
+4. Open **Community** → write a post (tag a course you are enrolled in) → like and comment.
+5. Open **People** → follow a learner → check your **Feed**.
+6. Write a post with `#react` and `@priya` → click the tag, check Trending tags, then log in as `priya@lms.com` and open Feed → Mentions.
+7. Reply to a comment to see the nested thread.
 
 ## Design decisions
-- **Layered backend** (`routes → controllers → services → models`) keeps business rules testable.
-- **Progress is computed**, not stored, so adding/removing lessons never leaves stale data.
-- **Redux (small demo):** a `recentCourses` slice powers the "Recently viewed" strip, with a custom logger middleware (dev console). Auth stays on Context API; server data stays on `useFetch`.
-- **One quiz per course**, unlimited retakes; the best attempt appears on the dashboard.
-- **Security:** hashed passwords, JWT, helmet, CORS allow-list, role never accepted from client input, answers hidden from students.
+- **PostgreSQL first:** rules live next to the data — constraints, triggers and PL/pgSQL functions (`enroll_student`, `submit_quiz`, `toggle_like`, …) — so they hold no matter which client calls them.
+- **GraphQL API** with one `/graphql` endpoint. Resolvers stay thin (`guard → validate → service`); services hold the business rules; **repositories** (Repository pattern) are the only code that runs SQL. DataLoaders batch per-request lookups.
+- **Progress is computed** from `lesson_progress` (view `v_enrollment_progress`), never stored, so adding/removing lessons can't leave stale data.
+- **Redux (small demo):** a `recentCourses` slice powers the "Recently viewed" strip, with a logger middleware. Auth stays on Context; server data uses Apollo Client.
+- **Security:** hashed passwords, JWT, helmet, CORS allow-list, role never accepted from client input, answers hidden from students, emails visible only to the owner/admin.

@@ -14,6 +14,13 @@ import AdminCoursesPage from '../pages/admin/AdminCoursesPage.jsx';
 import CourseFormPage from '../pages/admin/CourseFormPage.jsx';
 import ManageLessonsPage from '../pages/admin/ManageLessonsPage.jsx';
 import QuizBuilderPage from '../pages/admin/QuizBuilderPage.jsx';
+import CommunityPage from '../pages/community/CommunityPage.jsx';
+import FeedPage from '../pages/community/FeedPage.jsx';
+import CourseDiscussionPage from '../pages/community/CourseDiscussionPage.jsx';
+import PostDetailPage from '../pages/community/PostDetailPage.jsx';
+import PeoplePage from '../pages/people/PeoplePage.jsx';
+import ProfilePage from '../pages/people/ProfilePage.jsx';
+import FollowListPage from '../pages/people/FollowListPage.jsx';
 
 export default function AppRoutes() {
   return (
@@ -28,10 +35,18 @@ export default function AppRoutes() {
         <Route path="/my-courses" element={<MyCoursesPage />} />
       </Route>
 
-      {/* Lessons/quiz: students (if enrolled) and admins (preview) */}
+      {/* Any logged-in user. Lessons/quiz/discussion access is enforced by the API (enrolled or admin). */}
       <Route element={<ProtectedRoute />}>
         <Route path="/learn/:courseId" element={<LessonViewerPage />} />
         <Route path="/learn/:courseId/quiz" element={<QuizPage />} />
+        <Route path="/community" element={<CommunityPage />} />
+        <Route path="/feed" element={<FeedPage />} />
+        <Route path="/courses/:courseId/discussion" element={<CourseDiscussionPage />} />
+        <Route path="/posts/:postId" element={<PostDetailPage />} />
+        <Route path="/people" element={<PeoplePage />} />
+        <Route path="/users/:userId" element={<ProfilePage />} />
+        <Route path="/users/:userId/followers" element={<FollowListPage type="followers" />} />
+        <Route path="/users/:userId/following" element={<FollowListPage type="following" />} />
       </Route>
 
       <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>

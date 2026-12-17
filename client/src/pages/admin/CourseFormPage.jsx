@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@apollo/client/react';
 import toast from 'react-hot-toast';
-import { courseApi } from '../../api/services.js';
+import { COURSE, CREATE_COURSE, UPDATE_COURSE } from '../../api/graphql/index.js';
 import useForm from '../../hooks/useForm.js';
+import useMutate from '../../hooks/useMutate.js';
 import { COURSE_LEVELS } from '../../constants/index.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { hasErrors, validateCourse } from '../../utils/validators.js';
@@ -17,37 +19,34 @@ export default function CourseFormPage() {
   const isEdit = Boolean(courseId);
   const navigate = useNavigate();
   const { values, errors, setValues, setErrors, handleChange } = useForm(EMPTY);
-  const [loading, setLoading] = useState(isEdit);
-  const [saving, setSaving] = useState(false);
+  const course = useQuery(COURSE, { variables: { id: courseId }, skip: !isEdit, fetchPolicy: 'network-only' });
+  const [save, saving] = useMutate(isEdit ? UPDATE_COURSE : CREATE_COURSE);
 
   useEffect(() => {
-    if (!isEdit) return;
-    courseApi.get(courseId)
-      .then((c) => setValues({ title: c.title, description: c.description, category: c.category, level: c.level }))
-      .catch((e) => { toast.error(getErrorMessage(e)); navigate('/admin/courses'); })
-      .finally(() => setLoading(false));
-  }, [courseId, isEdit, navigate, setValues]);
+    const c = course.data?.course;
+    if (c) setValues({ title: c.title, description: c.description, category: c.category, level: c.level });
+  }, [course.data, setValues]);
+
+  useEffect(() => {
+    if (!course.error) return;
+    toast.error(getErrorMessage(course.error));
+    navigate('/admin/courses');
+  }, [course.error, navigate]);
 
   const onSubmit = async (ev) => {
     ev.preventDefault();
     const v = validateCourse(values);
     setErrors(v);
     if (hasErrors(v)) return;
-    setSaving(true);
-    try {
-      if (isEdit) await courseApi.update(courseId, values);
-      else await courseApi.create(values);
-      toast.success(isEdit ? 'Course updated' : 'Course created');
-      navigate('/admin/courses');
-    } catch (err) {
-      setErrors(getFieldErrors(err));
-      toast.error(getErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
+    const variables = isEdit ? { id: courseId, input: values } : { input: values };
+    const data = await save(variables, {
+      success: isEdit ? 'Course updated' : 'Course created',
+      onError: (err) => setErrors(getFieldErrors(err)),
+    });
+    if (data) navigate('/admin/courses');
   };
 
-  if (loading) return <Loader />;
+  if (isEdit && !course.data) return <Loader />;
 
   return (
     <form onSubmit={onSubmit} noValidate className="card mx-auto max-w-2xl space-y-4">

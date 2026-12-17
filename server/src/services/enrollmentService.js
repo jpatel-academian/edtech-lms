@@ -1,90 +1,35 @@
-import Course from '../models/Course.js';
-import Lesson from '../models/Lesson.js';
-import Enrollment from '../models/Enrollment.js';
-import ApiError from '../utils/ApiError.js';
-import { computeProgress } from '../utils/progress.js';
+import { toCourseRef } from '../repositories/courseRepository.js';
+import * as enrollmentRepository from '../repositories/enrollmentRepository.js';
 
 /**
- * Enroll a student. Duplicate enrollment is rejected (409) both by an explicit
- * check and by the unique `{student, course}` index (race-condition safe).
+ * Enroll a student. Duplicates, unknown courses and non-students are rejected inside `enroll_student()`.
+ * @returns {Promise<{id:string,status:string,enrolledAt:Date}>}
  */
 export const enroll = async (studentId, courseId) => {
-  const course = await Course.findById(courseId);
-  if (!course) throw ApiError.notFound('Course not found');
-
-  if (await Enrollment.exists({ student: studentId, course: courseId })) {
-    throw ApiError.conflict('You are already enrolled in this course');
-  }
-  return Enrollment.create({ student: studentId, course: courseId });
+  const row = await enrollmentRepository.enroll(studentId, courseId);
+  return { id: row.id, status: row.status, enrolledAt: row.enrolledAt };
 };
 
 /** Whether the student is enrolled in a course. */
-export const getEnrollmentStatus = async (studentId, courseId) => {
-  const enrollment = await Enrollment.findOne({ student: studentId, course: courseId });
-  return { enrolled: Boolean(enrollment) };
-};
+export const getEnrollmentStatus = (studentId, courseId) => enrollmentRepository.status(studentId, courseId);
 
-/**
- * Map course id -> array of lesson ids for the given courses (single aggregation).
- * @param {Array<any>} courseIds
- * @returns {Promise<Map<string,string[]>>}
- */
-const getLessonIdsByCourse = async (courseIds) => {
-  const rows = await Lesson.aggregate([
-    { $match: { course: { $in: courseIds } } },
-    { $group: { _id: '$course', ids: { $push: '$_id' } } },
-  ]);
-  return new Map(rows.map((r) => [String(r._id), r.ids]));
-};
-
-/**
- * All enrollments of a student with computed progress.
- * @returns {Promise<Array<object>>}
- */
+/** All enrollments of a student with computed progress. */
 export const myEnrollments = async (studentId) => {
-  const enrollments = await Enrollment.find({ student: studentId }).populate('course').sort('-enrolledAt').lean();
-  const valid = enrollments.filter((e) => e.course);
-  const lessonsByCourse = await getLessonIdsByCourse(valid.map((e) => e.course._id));
-
-  return valid.map((e) => {
-    const { completedCount, totalLessons, progress, status } = computeProgress(
-      e.completedLessons,
-      lessonsByCourse.get(String(e.course._id)) || []
-    );
-    return {
-      _id: e._id,
-      course: e.course,
-      enrolledAt: e.enrolledAt,
-      completedLessons: e.completedLessons,
-      totalLessons,
-      completedCount,
-      progress,
-      status,
-    };
-  });
+  const rows = await enrollmentRepository.listByStudent(studentId);
+  return rows.map((row) => ({
+    id: row.id,
+    status: row.status,
+    enrolledAt: row.enrolledAt,
+    totalLessons: row.totalLessons,
+    completedCount: row.completedCount,
+    progress: row.progress,
+    completedLessons: row.completedLessons,
+    course: toCourseRef(row),
+  }));
 };
 
 /**
- * Mark a lesson complete (idempotent) and update the enrollment status.
+ * Mark a lesson complete (idempotent). Rules are enforced by `complete_lesson()`.
  * @returns {Promise<{progress:number,status:string,completedLessons:string[]}>}
  */
-export const completeLesson = async (studentId, courseId, lessonId) => {
-  const lesson = await Lesson.findOne({ _id: lessonId, course: courseId });
-  if (!lesson) throw ApiError.notFound('Lesson not found in this course');
-
-  const enrollment = await Enrollment.findOneAndUpdate(
-    { student: studentId, course: courseId },
-    { $addToSet: { completedLessons: lessonId } },
-    { returnDocument: 'after' }
-  );
-  if (!enrollment) throw ApiError.forbidden('Enroll in this course to access its content');
-
-  const lessonIds = (await Lesson.find({ course: courseId }).select('_id').lean()).map((l) => l._id);
-  const { completedIds, progress, status } = computeProgress(enrollment.completedLessons, lessonIds);
-
-  if (enrollment.status !== status) {
-    enrollment.status = status;
-    await enrollment.save();
-  }
-  return { progress, status, completedLessons: completedIds };
-};
+export const completeLesson = (studentId, courseId, lessonId) => enrollmentRepository.completeLesson(studentId, courseId, lessonId);

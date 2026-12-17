@@ -20,7 +20,7 @@ export default function CourseCard({ course, progress, to, actionLabel = 'View c
         )}
       </div>
       {progress !== undefined && <ProgressBar value={progress} />}
-      <Link to={to || `/courses/${course._id}`} className="btn-primary">{actionLabel}</Link>
+      <Link to={to || `/courses/${course.id}`} className="btn-primary">{actionLabel}</Link>
     </div>
   );
 }

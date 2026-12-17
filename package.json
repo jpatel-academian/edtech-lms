@@ -1,12 +1,15 @@
 {
   "name": "edtech-lms",
   "private": true,
-  "description": "Root helper scripts for the EdTech LMS monorepo",
+  "description": "Root helper scripts for the EduConnect monorepo",
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "db:reset": "docker compose down -v",
+    "db:wipe": "docker compose down -v",
+    "db:create": "npm --prefix server run db:create",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:reset": "npm --prefix server run db:reset --",
     "seed": "npm --prefix server run seed",
     "server": "npm --prefix server run dev",
     "client": "npm --prefix client run dev"
